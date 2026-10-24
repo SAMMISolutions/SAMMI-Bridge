@@ -2,7 +2,6 @@ function ytLiveTestJewels(pullData) {
   const jewels = parseInt(document.getElementById('YTLiveJewelsAmount').value, 10) || 100;
   const giftName = document.getElementById('YTLiveJewelsGiftName').value || 'YAY GIF';
   const messageId = generateYouTubeTestId();
-  const chatId = 'e5LT2xEURi9BQzf2rLe5eB3325081929219850';
   // mirrors the "giftDetails" object YouTube sends on a real giftEvent, so "gift_details"
   // can be dumped in SAMMI exactly like the live payload
   const giftDetails = {
@@ -15,34 +14,9 @@ function ytLiveTestJewels(pullData) {
     comboCount: 1,
     giftDuration: '5s',
   };
-  // "raw_data" is the unfiltered API payload, rebuilt here in the exact shape the
-  // liveChat/messages endpoint returns for a giftEvent
-  const rawData = {
-    kind: 'youtube#liveChatMessage',
-    id: messageId,
-    snippet: {
-      type: 'giftEvent',
-      liveChatId: chatId,
-      authorChannelId: pullData.user_id,
-      publishedAt: new Date().toISOString(),
-      hasDisplayContent: true,
-      displayMessage: giftName,
-      giftDetails,
-    },
-    authorDetails: {
-      channelId: pullData.user_id,
-      channelUrl: `https://www.youtube.com/channel/${pullData.user_id}`,
-      displayName: pullData.display_name,
-      profileImageUrl: pullData.picture_url,
-      isVerified: false,
-      isChatOwner: false,
-      isChatSponsor: true,
-      isChatModerator: false,
-    },
-  };
   pullData.addvalues({
     channel_url: `https://www.youtube.com/channel/${pullData.user_id}`,
-    chat_id: chatId,
+    chat_id: 'e5LT2xEURi9BQzf2rLe5eB3325081929219850',
     message_id: messageId,
     jewels,
     gift_name: giftName,
@@ -56,7 +30,14 @@ function ytLiveTestJewels(pullData) {
     gift_duration_seconds: 5,
     gift_duration_nanos: 0,
     gift_details: giftDetails,
-    raw_data: rawData,
+    raw_data: buildYouTubeRawData(pullData, 'giftEvent', {
+      messageId,
+      snippet: {
+        displayMessage: giftName,
+        giftDetails,
+      },
+      author: { isChatSponsor: true },
+    }),
   });
   sendTriggerToSAMMI(51, `YouTube Jewels [test trigger] triggered by ${pullData.display_name}`, { amount: jewels }, pullData);
 }

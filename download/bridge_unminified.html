@@ -4708,24 +4708,24 @@ async function SAMMITestTriggers() {
           const redemptionName = form.elements.twitchExtensionRedemptionName.value ||
             redemptionNames[getRandomInt(0, redemptionNames.length - 1)];
           const triggerName = form.elements.twitchExtensionTriggerName.value || redemptionName;
+          // Mirrors exactly what a real redemption delivers, so a button built
+          // against this test keeps working with actual viewers. Deliberately no
+          // user_name and no trigger_type: the extension does not send those.
           const pullData = {
             extension_user_id: 'ABCDEFG123456789',
             broadcaster_user_id: window.defaultTwitchUser.user_id,
-            redemption_name: redemptionName,
-            redeemed_at: new Date().toISOString(),
-            display_name: name,
-            user_name: name.toLowerCase(),
-            amount,
-            trigger_name: triggerName,
-            trigger_type: 48,
             real_user_id: userID,
+            display_name: name,
+            redemption_name: redemptionName,
+            trigger_name: triggerName,
+            amount,
+            redeemed_at: new Date().toISOString(),
+            event_id: getRandomInt(100000, 999999),
           };
           sendTriggerToSAMMI(
             48,
             `Twitch Extension: ${triggerName} [test trigger]`, {
               trigger: triggerName,
-              user_name: pullData.user_name,
-              redemption_name: redemptionName,
             },
             pullData,
           );
@@ -5027,56 +5027,92 @@ function YTLiveTestEvent() {
 }
 
   function ytLiveTestMember(pullData) {
+  const levelName = 'Some level name';
   pullData.addvalues({
     channel_url: `https://www.youtube.com/channel/${pullData.user_id}`,
     chat_id: 'e5LT2xEURi9BQzf2rLe5eB3325081929219850',
-    level_name: 'Some level name',
+    level_name: levelName,
+    // a new member has no milestone message and counts as the first month, same as live
+    message: '',
+    months: 1,
+    raw_data: buildYouTubeRawData(pullData, 'newSponsorEvent', {
+      snippet: {
+        displayMessage: `${pullData.display_name} is a new member`,
+        newSponsorDetails: {
+          memberLevelName: levelName,
+          isUpgrade: false,
+        },
+      },
+      author: { isChatSponsor: true },
+    }),
   });
-
   sendTriggerToSAMMI(
     22,
     `YouTube Member [test trigger] triggered by ${pullData.display_name}`,
-    {},
+    { amount: 1 },
     pullData,
   );
 }
 
   function ytLiveTestMilestone(pullData) {
-  const months = document.getElementById('YTLiveMilestoneMonth').value || Math.ceil(Math.random() * 10);
+  const months = parseInt(document.getElementById('YTLiveMilestoneMonth').value, 10) || Math.ceil(Math.random() * 10);
   const level_name = document.getElementById('YTLiveMilestoneLevel').value || 'Some level name';
   const message = document.getElementById('YTLiveMilestoneMsg').value || SAMMI.generateMessage();
-
   pullData.addvalues({
     channel_url: `https://www.youtube.com/channel/${pullData.user_id}`,
     chat_id: 'e5LT2xEURi9BQzf2rLe5eB3325081929219850',
     level_name,
     message,
     months,
+    raw_data: buildYouTubeRawData(pullData, 'memberMilestoneChatEvent', {
+      snippet: {
+        displayMessage: `${pullData.display_name} celebrates ${months} months of membership`,
+        memberMilestoneChatDetails: {
+          memberLevelName: level_name,
+          memberMonth: months,
+          userComment: message,
+        },
+      },
+      author: { isChatSponsor: true },
+    }),
   });
-
   sendTriggerToSAMMI(
     22,
     `YouTube Member Renewal [test trigger] triggered by ${pullData.display_name}`,
-    {},
+    // the month count is what the trigger's Min/Max range is compared against
+    { amount: months },
     pullData,
   );
 }
 
   function ytLiveTestSuperChat(pullData) {
-  const amount = parseInt(document.getElementById('YTLiveSuperChatAmount').value) || Math.ceil(Math.random() * 1000000);
-  const tier = document.getElementById('YTLiveSuperChatTier').value || Math.ceil(Math.random() * 5);
+  const amount = parseInt(document.getElementById('YTLiveSuperChatAmount').value, 10) || Math.ceil(Math.random() * 1000000);
+  const tier = parseInt(document.getElementById('YTLiveSuperChatTier').value, 10) || Math.ceil(Math.random() * 5);
   const message = document.getElementById('YTLiveSuperChatMsg').value || SAMMI.generateMessage();
-
+  // the amount is in micros of the purchase currency, so 1000000 is 1.00
+  const amountAsString = `$${(amount / 1000000).toFixed(2)}`;
   pullData.addvalues({
     channel_url: `https://www.youtube.com/channel/${pullData.user_id}`,
     chat_id: 'e5LT2xEURi9BQzf2rLe5eB3325081929219850',
     amount,
-    amount_as_string: `$${amount / 1000000}`,
+    amount_as_string: amountAsString,
     currency: 'USD',
     message,
     tier,
+    raw_data: buildYouTubeRawData(pullData, 'superChatEvent', {
+      snippet: {
+        displayMessage: `${amountAsString} from ${pullData.display_name}: "${message}"`,
+        superChatDetails: {
+          // YouTube sends amountMicros as a string
+          amountMicros: String(amount),
+          amountDisplayString: amountAsString,
+          currency: 'USD',
+          tier,
+          userComment: message,
+        },
+      },
+    }),
   });
-
   sendTriggerToSAMMI(
     20,
     `YouTube Super Chat [test trigger] triggered by ${pullData.display_name}`,
@@ -5086,18 +5122,39 @@ function YTLiveTestEvent() {
 }
 
   function ytLiveTestSuperSticker(pullData) {
-  const amount = parseInt(document.getElementById('YTLiveSuperStickerAmount').value) || Math.ceil(Math.random() * 1000000);
-
+  const amount = parseInt(document.getElementById('YTLiveSuperStickerAmount').value, 10) || Math.ceil(Math.random() * 1000000);
+  const tier = Math.ceil(Math.random() * 5);
+  const stickerId = 'pearfect_hey_you_v2';
+  const stickerText = 'Pear character turning around waving his hand, saying Hey you while lowering his glasses';
+  // the amount is in micros of the purchase currency, so 1000000 is 1.00
+  const amountAsString = `$${(amount / 1000000).toFixed(2)}`;
   pullData.addvalues({
     channel_url: `https://www.youtube.com/channel/${pullData.user_id}`,
     chat_id: 'e5LT2xEURi9BQzf2rLe5eB3325081929219850',
     amount,
-    amount_as_string: `${amount}`,
+    amount_as_string: amountAsString,
     currency: 'USD',
-    sticker_id: 'pearfect_hey_you_v2',
-    sticker_text: 'Pear character turning around waving his hand, saying Hey you while lowering his glasses',
+    tier,
+    sticker_id: stickerId,
+    sticker_text: stickerText,
+    raw_data: buildYouTubeRawData(pullData, 'superStickerEvent', {
+      snippet: {
+        displayMessage: `${amountAsString} from ${pullData.display_name}`,
+        superStickerDetails: {
+          // YouTube sends amountMicros as a string
+          amountMicros: String(amount),
+          amountDisplayString: amountAsString,
+          currency: 'USD',
+          tier,
+          superStickerMetadata: {
+            stickerId,
+            altText: stickerText,
+            language: 'en_US',
+          },
+        },
+      },
+    }),
   });
-
   sendTriggerToSAMMI(
     21,
     `YouTube Super Sticker [test trigger] triggered by ${pullData.display_name}`,
@@ -5108,8 +5165,16 @@ function YTLiveTestEvent() {
 
   function ytLiveTestChatMessage(pullData) {
   const message = document.getElementById('YTLiveChatMessageMsg').value || SAMMI.generateMessage();
+  const displayName = document.getElementById('YTLiveChatMessageName').value || pullData.display_name;
+  const authorFlags = {
+    isChatOwner: YTLiveChatMessageBroadcaster.checked,
+    isChatModerator: YTLiveChatMessageMod.checked,
+    isChatSponsor: YTLiveChatMessageMember.checked,
+    isVerified: YTLiveChatMessageVerified.checked,
+    displayName,
+  };
   pullData.addvalues({
-    display_name: document.getElementById('YTLiveChatMessageName').value || pullData.display_name,
+    display_name: displayName,
     channel_url: `https://www.youtube.com/channel/${pullData.user_id}`,
     chat_id: 'e5LT2xEURi9BQzf2rLe5eB3325081929219850',
     message: message.replace(/"/g, "'"),
@@ -5117,6 +5182,13 @@ function YTLiveTestEvent() {
     is_moderator: YTLiveChatMessageMod.checked,
     is_member: YTLiveChatMessageMember.checked,
     is_verified: YTLiveChatMessageVerified.checked,
+    raw_data: buildYouTubeRawData(pullData, 'textMessageEvent', {
+      snippet: {
+        displayMessage: message,
+        textMessageDetails: { messageText: message },
+      },
+      author: authorFlags,
+    }),
   });
 
   sendTriggerToSAMMI(
@@ -5137,7 +5209,6 @@ function YTLiveTestEvent() {
   const jewels = parseInt(document.getElementById('YTLiveJewelsAmount').value, 10) || 100;
   const giftName = document.getElementById('YTLiveJewelsGiftName').value || 'YAY GIF';
   const messageId = generateYouTubeTestId();
-  const chatId = 'e5LT2xEURi9BQzf2rLe5eB3325081929219850';
   // mirrors the "giftDetails" object YouTube sends on a real giftEvent, so "gift_details"
   // can be dumped in SAMMI exactly like the live payload
   const giftDetails = {
@@ -5150,34 +5221,9 @@ function YTLiveTestEvent() {
     comboCount: 1,
     giftDuration: '5s',
   };
-  // "raw_data" is the unfiltered API payload, rebuilt here in the exact shape the
-  // liveChat/messages endpoint returns for a giftEvent
-  const rawData = {
-    kind: 'youtube#liveChatMessage',
-    id: messageId,
-    snippet: {
-      type: 'giftEvent',
-      liveChatId: chatId,
-      authorChannelId: pullData.user_id,
-      publishedAt: new Date().toISOString(),
-      hasDisplayContent: true,
-      displayMessage: giftName,
-      giftDetails,
-    },
-    authorDetails: {
-      channelId: pullData.user_id,
-      channelUrl: `https://www.youtube.com/channel/${pullData.user_id}`,
-      displayName: pullData.display_name,
-      profileImageUrl: pullData.picture_url,
-      isVerified: false,
-      isChatOwner: false,
-      isChatSponsor: true,
-      isChatModerator: false,
-    },
-  };
   pullData.addvalues({
     channel_url: `https://www.youtube.com/channel/${pullData.user_id}`,
-    chat_id: chatId,
+    chat_id: 'e5LT2xEURi9BQzf2rLe5eB3325081929219850',
     message_id: messageId,
     jewels,
     gift_name: giftName,
@@ -5191,7 +5237,14 @@ function YTLiveTestEvent() {
     gift_duration_seconds: 5,
     gift_duration_nanos: 0,
     gift_details: giftDetails,
-    raw_data: rawData,
+    raw_data: buildYouTubeRawData(pullData, 'giftEvent', {
+      messageId,
+      snippet: {
+        displayMessage: giftName,
+        giftDetails,
+      },
+      author: { isChatSponsor: true },
+    }),
   });
   sendTriggerToSAMMI(51, `YouTube Jewels [test trigger] triggered by ${pullData.display_name}`, { amount: jewels }, pullData);
 }
@@ -5199,25 +5252,51 @@ function YTLiveTestEvent() {
   function ytLiveTestMembershipGiftSent(pullData) {
   const giftCount = parseInt(document.getElementById('YTLiveMembershipGiftCount').value, 10) || 5;
   const levelName = document.getElementById('YTLiveMembershipGiftLevel').value || 'Member';
+  const messageId = generateYouTubeTestId();
   pullData.addvalues({
     channel_url: `https://www.youtube.com/channel/${pullData.user_id}`,
     chat_id: 'e5LT2xEURi9BQzf2rLe5eB3325081929219850',
-    message_id: generateYouTubeTestId(),
+    message_id: messageId,
     gift_count: giftCount,
     level_name: levelName,
+    raw_data: buildYouTubeRawData(pullData, 'membershipGiftingEvent', {
+      messageId,
+      snippet: {
+        displayMessage: `${pullData.display_name} gifted ${giftCount} ${levelName} membership`,
+        membershipGiftingDetails: {
+          giftMembershipsLevelName: levelName,
+          giftMembershipsCount: giftCount,
+        },
+      },
+    }),
   });
   sendTriggerToSAMMI(52, `YouTube Membership Gift Sent [test trigger] triggered by ${pullData.display_name}`, { amount: giftCount }, pullData);
 }
 
   function ytLiveTestMembershipGiftReceived(pullData) {
   const levelName = document.getElementById('YTLiveMembershipReceivedLevel').value || 'Member';
+  const gifterChannelId = 'UCgifter123456789';
+  const associatedId = generateYouTubeTestId();
+  const messageId = generateYouTubeTestId();
   pullData.addvalues({
     channel_url: `https://www.youtube.com/channel/${pullData.user_id}`,
     chat_id: 'e5LT2xEURi9BQzf2rLe5eB3325081929219850',
-    message_id: generateYouTubeTestId(),
+    message_id: messageId,
     level_name: levelName,
-    gifter_channel_id: 'UCgifter123456789',
-    associated_gift_membership_message_id: generateYouTubeTestId(),
+    gifter_channel_id: gifterChannelId,
+    associated_gift_membership_message_id: associatedId,
+    raw_data: buildYouTubeRawData(pullData, 'giftMembershipReceivedEvent', {
+      messageId,
+      snippet: {
+        displayMessage: `${pullData.display_name} received a gift membership`,
+        giftMembershipReceivedDetails: {
+          memberLevelName: levelName,
+          gifterChannelId,
+          associatedMembershipGiftingMessageId: associatedId,
+        },
+      },
+      author: { isChatSponsor: true },
+    }),
   });
   sendTriggerToSAMMI(56, `YouTube Membership Gift Received [test trigger] triggered for ${pullData.display_name}`, {}, pullData);
 }
@@ -5292,6 +5371,43 @@ function YTLiveTestEvent() {
   }
   function generateYouTubeTestId() {
   return `${Date.now()}-${Math.random().toString(16).slice(2)}`;
+}
+  // Rebuilds the unfiltered liveChat/messages payload YouTube sends for a live chat event, so the
+// "Raw Data" pull value of a test trigger has the same shape as it does on a real stream.
+// The envelope (kind / id / snippet / authorDetails) is taken from captured live payloads.
+// Note that YouTube returns the channel URL over http, not https.
+function buildYouTubeRawData(pullData, type, options) {
+  const opts = options || {};
+  const snippetExtras = opts.snippet || {};
+  const authorExtras = opts.author || {};
+  const snippet = {
+    type,
+    liveChatId: opts.chatId || 'e5LT2xEURi9BQzf2rLe5eB3325081929219850',
+    authorChannelId: pullData.user_id,
+    publishedAt: new Date().toISOString(),
+    hasDisplayContent: true,
+  };
+  Object.keys(snippetExtras).forEach((key) => { snippet[key] = snippetExtras[key]; });
+
+  const authorDetails = {
+    channelId: pullData.user_id,
+    channelUrl: `http://www.youtube.com/channel/${pullData.user_id}`,
+    displayName: pullData.display_name,
+    profileImageUrl: pullData.picture_url,
+    isVerified: false,
+    isChatOwner: false,
+    isChatSponsor: false,
+    isChatModerator: false,
+  };
+  Object.keys(authorExtras).forEach((key) => { authorDetails[key] = authorExtras[key]; });
+
+  return {
+    kind: 'youtube#liveChatMessage',
+    etag: generateYouTubeTestId(),
+    id: opts.messageId || generateYouTubeTestId(),
+    snippet,
+    authorDetails,
+  };
 }
 
   function sendTriggerToSAMMI(
@@ -5487,6 +5603,11 @@ function YTLiveTestEvent() {
               }
               if (!trigger_data.trigger_name && source.TriggerName) {
                 trigger_data.trigger_name = source.TriggerName;
+              }
+              // EventId sits next to Data, not inside it, so the loop above never reaches it.
+              // Without this the key map's event_id entry never produced anything.
+              if (trigger_data.event_id === undefined && parsed.EventId !== undefined) {
+                trigger_data.event_id = parsed.EventId;
               }
               if (!trigger_data.broadcaster_user_id && parsed.TwitchId) {
                 trigger_data.broadcaster_user_id = parsed.TwitchId;

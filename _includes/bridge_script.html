@@ -2457,24 +2457,24 @@
                     const redemptionName = form.elements.twitchExtensionRedemptionName.value ||
                       redemptionNames[getRandomInt(0, redemptionNames.length - 1)];
                     const triggerName = form.elements.twitchExtensionTriggerName.value || redemptionName;
+                    // Mirrors exactly what a real redemption delivers, so a button built
+                    // against this test keeps working with actual viewers. Deliberately no
+                    // user_name and no trigger_type: the extension does not send those.
                     const pullData = {
                       extension_user_id: 'ABCDEFG123456789',
                       broadcaster_user_id: window.defaultTwitchUser.user_id,
-                      redemption_name: redemptionName,
-                      redeemed_at: new Date().toISOString(),
-                      display_name: name,
-                      user_name: name.toLowerCase(),
-                      amount,
-                      trigger_name: triggerName,
-                      trigger_type: 48,
                       real_user_id: userID,
+                      display_name: name,
+                      redemption_name: redemptionName,
+                      trigger_name: triggerName,
+                      amount,
+                      redeemed_at: new Date().toISOString(),
+                      event_id: getRandomInt(100000, 999999),
                     };
                     sendTriggerToSAMMI(
                       48,
                       `Twitch Extension: ${triggerName} [test trigger]`, {
                         trigger: triggerName,
-                        user_name: pullData.user_name,
-                        redemption_name: redemptionName,
                       },
                       pullData,
                     );
@@ -3066,6 +3066,11 @@
               }
               if (!trigger_data.trigger_name && source.TriggerName) {
                 trigger_data.trigger_name = source.TriggerName;
+              }
+              // EventId sits next to Data, not inside it, so the loop above never reaches it.
+              // Without this the key map's event_id entry never produced anything.
+              if (trigger_data.event_id === undefined && parsed.EventId !== undefined) {
+                trigger_data.event_id = parsed.EventId;
               }
               if (!trigger_data.broadcaster_user_id && parsed.TwitchId) {
                 trigger_data.broadcaster_user_id = parsed.TwitchId;

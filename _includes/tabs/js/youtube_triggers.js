@@ -82,5 +82,6 @@ function YTLiveTestEvent() {
 
   {% include youtube_triggers/helpers/generateName.js %}
   {% include youtube_triggers/helpers/generateTestId.js %}
+  {% include youtube_triggers/helpers/buildRawData.js %}
   {% include helpers/sendTriggerToSAMMI.js %}
 }
