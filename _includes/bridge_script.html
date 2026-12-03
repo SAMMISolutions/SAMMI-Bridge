@@ -1092,6 +1092,7 @@
                 } else {
                   window.defaultTwitchUser = window.defaultTwitchUser;
                 }
+                twextSetAccount(hasTwitch ? window.defaultTwitchUser : null);
                 if (hasTwitch) {
                   try {
                     let autoStartWS = await SAMMI.getVariable('auto_connect_twitch_extension');
@@ -2887,20 +2888,10 @@
 {% include tabs/js/twitch_triggers.js %}
 {% include tabs/js/youtube_triggers.js %}
 
-          // Function to get version from HTML content
           async function getVersionFromHTML() {
-              // Get the content of the page\
-              // Initialize bridgeVersion as not found
-              let bridgeVersion = 'Bridge Version Not Found';
-              const versionLine = document.firstChild.nextSibling.textContent;
-              const versionRegex = /V([\d.]+)/;
-              const match = versionRegex.exec(versionLine);
-              if (match && match[1]) {
-                [, bridgeVersion] = match;
-              }
-              // Use the bridge version
-              document.querySelector('span[name="version"]').innerText = bridgeVersion;
-            }
+            document.querySelector('span[name="version"]').innerText =
+              getBridgeVersion() || 'Bridge Version Not Found';
+          }
             (function initDebugLogging() {
               const dbgBridgeEl = document.getElementById('dbgBridge');
               dbgBridgeEl.checked = SAMMIVars.SAMMIdebug.core;
@@ -2998,6 +2989,15 @@
               /*INSERT PART 3*/
           }
         }
+        // Reads the Bridge version from the "<!--Bridge Vx.yz-->" comment at the top of the
+        // page. It sits out here rather than inside the IIFE above, because twextConnect is on
+        // this level and could not see it there - the handshake threw a ReferenceError and the
+        // Bridge announced nothing while still showing Connected.
+        function getBridgeVersion() {
+          const match = /V([\d.]+)/.exec(document.firstChild.nextSibling.textContent);
+          return match ? match[1] : '';
+        }
+
         const TWEXT = {
           enabled: false,
           ws: null,
@@ -3013,10 +3013,32 @@
           el.innerText = text;
         }
 
+        // Which Twitch account the extension websocket is bound to. The backend routes
+        // extension events by this user id, so a Bridge running on the wrong account looks
+        // exactly like a dead connection - naming it here makes that difference visible.
+        function twextSetAccount(user) {
+          const el = document.getElementById("twext-account");
+          if (!el) return;
+          if (!user || !user.user_id) {
+            el.innerText = "No Twitch account";
+            return;
+          }
+          const name = user.display_name || user.login || user.user_id;
+          // display name and login usually differ only in capitalisation, so only show both
+          // when they are actually different names
+          const sameName = user.login &&
+            String(user.login).toLowerCase() === String(name).toLowerCase();
+          const login = user.login && !sameName ? `${user.login}, ` : "";
+          el.innerText = `${name} (${login}${user.user_id})`;
+        }
+
         function twextConnect() {
           if (!TWEXT.enabled) return;
-          const twitchId = window.defaultTwitchUser?.user_id;
+          const twitchUser = window.defaultTwitchUser;
+          const twitchId = twitchUser?.user_id;
+          twextSetAccount(twitchId ? twitchUser : null);
           if (!twitchId) {
+            twextSetStatus("disconnected", "No Twitch account");
             return;
           }
           if (TWEXT.ws) {
@@ -3028,6 +3050,10 @@
           TWEXT.ws = new WebSocket(url);
           TWEXT.ws.onopen = () => {
             twextSetStatus("connected", "Connected");
+            // The backend only sends Power Unlock events to Bridges announcing 9.03 or newer.
+            // Older Bridges hardcode trigger 48 and would fire the Redemption trigger instead.
+            // Sent from onopen so every reconnect announces it again.
+            TWEXT.ws.send(`hello ${getBridgeVersion()}`);
             TWEXT.heartbeatInterval = setInterval(() => {
               if (TWEXT.ws && TWEXT.ws.readyState === WebSocket.OPEN) {
                 TWEXT.ws.send("heartbeat");
@@ -3051,7 +3077,7 @@
               const trigger_data = {};
               const source = parsed.Data || parsed;
               for (const [key, value] of Object.entries(source)) {
-                if (key === "payload") continue;
+                if (key === "payload" || key === "Kind") continue;
                 const mappedKey = keyMap[key] ||
                   key.replace(/([A-Z])/g, "_$1").toLowerCase(); // fallback
                 trigger_data[mappedKey] = value;
@@ -3079,11 +3105,21 @@
                 console.warn("❌ Missing trigger_name, skipping event");
                 return;
               }
+              // The backend says which kind of event this is. Anything it does not recognise,
+              // and anything from an older backend that sends no Kind at all, stays a redemption
+              // so replays of entries stored before this change keep working.
+              const kind = String(parsed.Kind ?? source.Kind ?? "")
+                .toLowerCase()
+                .replace(/[^a-z]/g, "");
+              const triggerType = kind === "powerunlock" ? 57 : 48;
+              // Redemption is filtered by its trigger name, Power Unlock by the Power amount.
+              // Both keys always go out: a Core that only reads the other one keeps working.
               sammiclient.send("SendTrigger", {
-                Type: 48,
+                Type: triggerType,
                 Data: {
                   trigger_data,
-                  trigger: trigger_data.trigger_name
+                  trigger: trigger_data.trigger_name,
+                  amount: Number(trigger_data.amount) || 0
                 }
               });
             } catch (e) {

@@ -1,0 +1,30 @@
+<form id="SAMMITestTwitchExtensionPower" class="SAMMITestTriggers">
+  <div>
+    <button type="submit" class="btn btn-primary btn-sm me-1">Twitch Extension - Power Unlock</button>
+    <a class="tslCollapse collapsed" data-bs-toggle="collapse" href="#hidetwitchextensionpower" role="button" aria-expanded="false" aria-controls="hidetwitchextensionpower"></a>
+  </div>
+  <div class="collapse" id="hidetwitchextensionpower" data-bs-parent="#content-triggers">
+    <div class="form-group mb-2">
+      <label>Display Name:</label>
+      <input type="text" class="form-control form-control-sm w-auto" name="name">
+    </div>
+    <div class="form-group mb-2">
+      <label>Power Unlock:</label>
+      <!-- The extension's Power products. Twitch only hands the real list to the extension at
+           runtime, so it is fixed here. The SKU carries the Bits cost as power_<bits> and base
+           Power is always bits * 2.5, which leaves the product's bonus Power as the only thing
+           worth stating. Keep this in step with the products in the Twitch dev console. -->
+      <select class="form-select form-select-sm w-auto" name="twitchExtensionPowerProduct">
+        <option value="power_10" data-bonus="0">25 Power + 0 Bonus</option>
+        <option value="power_50" data-bonus="0">125 Power + 0 Bonus</option>
+        <option value="power_100" data-bonus="0">250 Power + 0 Bonus</option>
+        <option value="power_250" data-bonus="75">625 Power + 75 Bonus</option>
+        <option value="power_500" data-bonus="250" selected>1 250 Power + 250 Bonus</option>
+        <option value="power_1000" data-bonus="1000">2 500 Power + 1 000 Bonus</option>
+        <option value="power_2500" data-bonus="2750">6 250 Power + 2 750 Bonus</option>
+        <option value="power_5000" data-bonus="7500">12 500 Power + 7 500 Bonus</option>
+        <option value="power_10000" data-bonus="20000">25 000 Power + 20 000 Bonus</option>
+      </select>
+    </div>
+  </div>
+</form>

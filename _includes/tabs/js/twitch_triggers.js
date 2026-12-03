@@ -23,7 +23,8 @@ async function SAMMITestTriggers() {
     {% include twitch_triggers/js/mod_anniversary.js %},
     {% include twitch_triggers/js/extension_trigger.js %},
     {% include twitch_triggers/js/custom_powerups.js %},
-    {% include twitch_triggers/js/twitch_extension.js %}
+    {% include twitch_triggers/js/twitch_extension.js %},
+    {% include twitch_triggers/js/twitch_extension_power.js %}
   };
 
   class ConstructPullData {

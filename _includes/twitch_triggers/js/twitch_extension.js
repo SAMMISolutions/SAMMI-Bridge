@@ -32,24 +32,24 @@
           const redemptionName = form.elements.twitchExtensionRedemptionName.value ||
             redemptionNames[getRandomInt(0, redemptionNames.length - 1)];
           const triggerName = form.elements.twitchExtensionTriggerName.value || redemptionName;
+          // Mirrors exactly what a real redemption delivers, so a button built against this
+          // test keeps working with actual viewers. Deliberately no user_name: the extension
+          // never sends one. trigger_type is added by SAMMI itself, not here.
           const pullData = {
             extension_user_id: 'ABCDEFG123456789',
             broadcaster_user_id: window.defaultTwitchUser.user_id,
-            redemption_name: redemptionName,
-            redeemed_at: new Date().toISOString(),
-            display_name: name,
-            user_name: name.toLowerCase(),
-            amount,
-            trigger_name: triggerName,
-            trigger_type: 48,
             real_user_id: userID,
+            display_name: name,
+            redemption_name: redemptionName,
+            trigger_name: triggerName,
+            amount,
+            redeemed_at: new Date().toISOString(),
+            event_id: getRandomInt(100000, 999999),
           };
           sendTriggerToSAMMI(
             48,
-            `Twitch Extension: ${triggerName} [test trigger]`, {
+            `Twitch Extension - Redemption: ${triggerName} [test trigger]`, {
               trigger: triggerName,
-              user_name: pullData.user_name,
-              redemption_name: redemptionName,
             },
             pullData,
           );

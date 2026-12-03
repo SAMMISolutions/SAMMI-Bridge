@@ -15,7 +15,7 @@
     <link rel="shortcut icon" type="image/x-icon" href="https://raw.githubusercontent.com/SAMMISolutions/SAMMI-Bridge/main/favicon.ico" />
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/SAMMISolutions/SAMMI-Bridge@main/lib/bootstrap.min.css">
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Lato:wght@400;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" integrity="sha512-iecdLmaskl7CVkqkXNQ/ZH/XLlvWZOJyj7Yy7tcenmpD1ypASozpmT/E0iPtmFIB46ZmdtAc9eNBvH0H/ZpiBw==" crossorigin="anonymous" referrerpolicy="no-referrer" />
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.7.2/css/all.min.css" integrity="sha512-Evv84Mr4kqVGRNSgIGL/F/aIDqQb7xQ2vcrdIwxfjThSH8CSR7PBEakCr51Ck+w+/U6swU2Im1vVX0SVk9ABhg==" crossorigin="anonymous" referrerpolicy="no-referrer" />
     <style>
       :root {
         --bg: #020617;
@@ -1412,6 +1412,10 @@
             </div>
 
             <div class="mb-2">
+              Account: <span id="twext-account">-</span>
+            </div>
+
+            <div class="mb-2">
               <button id="twext-toggle" class="btn btn-primary btn-sm">
                 Toggle Connection
               </button>
@@ -2002,7 +2006,7 @@
 
   <form id="SAMMITestTwitchExtension" class="SAMMITestTriggers">
   <div>
-    <button type="submit" class="btn btn-primary btn-sm me-1">Twitch Extension</button>
+    <button type="submit" class="btn btn-primary btn-sm me-1">Twitch Extension - Redemption</button>
     <a class="tslCollapse collapsed" data-bs-toggle="collapse" href="#hidetwitchextension" role="button" aria-expanded="false" aria-controls="hidetwitchextension"></a>
   </div>
   <div class="collapse" id="hidetwitchextension" data-bs-parent="#content-triggers">
@@ -2021,6 +2025,37 @@
     <div class="form-group mb-2">
       <label>Power:</label>
       <input type="number" class="form-control form-control-sm w-auto" min="0" max="999" name="twitchExtensionAmount" value=100>
+    </div>
+  </div>
+</form>
+
+  <form id="SAMMITestTwitchExtensionPower" class="SAMMITestTriggers">
+  <div>
+    <button type="submit" class="btn btn-primary btn-sm me-1">Twitch Extension - Power Unlock</button>
+    <a class="tslCollapse collapsed" data-bs-toggle="collapse" href="#hidetwitchextensionpower" role="button" aria-expanded="false" aria-controls="hidetwitchextensionpower"></a>
+  </div>
+  <div class="collapse" id="hidetwitchextensionpower" data-bs-parent="#content-triggers">
+    <div class="form-group mb-2">
+      <label>Display Name:</label>
+      <input type="text" class="form-control form-control-sm w-auto" name="name">
+    </div>
+    <div class="form-group mb-2">
+      <label>Power Unlock:</label>
+      <!-- The extension's Power products. Twitch only hands the real list to the extension at
+           runtime, so it is fixed here. The SKU carries the Bits cost as power_<bits> and base
+           Power is always bits * 2.5, which leaves the product's bonus Power as the only thing
+           worth stating. Keep this in step with the products in the Twitch dev console. -->
+      <select class="form-select form-select-sm w-auto" name="twitchExtensionPowerProduct">
+        <option value="power_10" data-bonus="0">25 Power + 0 Bonus</option>
+        <option value="power_50" data-bonus="0">125 Power + 0 Bonus</option>
+        <option value="power_100" data-bonus="0">250 Power + 0 Bonus</option>
+        <option value="power_250" data-bonus="75">625 Power + 75 Bonus</option>
+        <option value="power_500" data-bonus="250" selected>1 250 Power + 250 Bonus</option>
+        <option value="power_1000" data-bonus="1000">2 500 Power + 1 000 Bonus</option>
+        <option value="power_2500" data-bonus="2750">6 250 Power + 2 750 Bonus</option>
+        <option value="power_5000" data-bonus="7500">12 500 Power + 7 500 Bonus</option>
+        <option value="power_10000" data-bonus="20000">25 000 Power + 20 000 Bonus</option>
+      </select>
     </div>
   </div>
 </form>
@@ -3316,6 +3351,7 @@
                 } else {
                   window.defaultTwitchUser = window.defaultTwitchUser;
                 }
+                twextSetAccount(hasTwitch ? window.defaultTwitchUser : null);
                 if (hasTwitch) {
                   try {
                     let autoStartWS = await SAMMI.getVariable('auto_connect_twitch_extension');
@@ -4674,7 +4710,7 @@ async function SAMMITestTriggers() {
   );
 }
 ,
-            async SAMMITestTwitchExtension(form) {
+        async SAMMITestTwitchExtension(form) {
           const [name, userID] = await getNameFromInput(form.elements.name);
           const redemptionNames = [
 '🎙️ Voicechanger',
@@ -4708,9 +4744,9 @@ async function SAMMITestTriggers() {
           const redemptionName = form.elements.twitchExtensionRedemptionName.value ||
             redemptionNames[getRandomInt(0, redemptionNames.length - 1)];
           const triggerName = form.elements.twitchExtensionTriggerName.value || redemptionName;
-          // Mirrors exactly what a real redemption delivers, so a button built
-          // against this test keeps working with actual viewers. Deliberately no
-          // user_name and no trigger_type: the extension does not send those.
+          // Mirrors exactly what a real redemption delivers, so a button built against this
+          // test keeps working with actual viewers. Deliberately no user_name: the extension
+          // never sends one. trigger_type is added by SAMMI itself, not here.
           const pullData = {
             extension_user_id: 'ABCDEFG123456789',
             broadcaster_user_id: window.defaultTwitchUser.user_id,
@@ -4724,8 +4760,52 @@ async function SAMMITestTriggers() {
           };
           sendTriggerToSAMMI(
             48,
-            `Twitch Extension: ${triggerName} [test trigger]`, {
+            `Twitch Extension - Redemption: ${triggerName} [test trigger]`, {
               trigger: triggerName,
+            },
+            pullData,
+          );
+        },
+        async SAMMITestTwitchExtensionPower(form) {
+          const [name, userID] = await getNameFromInput(form.elements.name);
+          // Only a real package can be picked, so a button built against this test keeps working
+          // once viewers buy it. Everything is derived the way the backend derives it from the
+          // receipt: the SKU carries the Bits cost as power_<bits>, base Power is bits * 2.5 and
+          // the product's bonus Power comes on top. The backend also sends the SKU as
+          // trigger_name - the trigger no longer filters on it, but buttons read it.
+          const productSelect = form.elements.twitchExtensionPowerProduct;
+          const product = productSelect.options[productSelect.selectedIndex];
+          const sku = product.value;
+          const bits = parseInt(sku.replace('power_', ''), 10);
+          const bonusPower = parseInt(product.dataset.bonus, 10) || 0;
+          const basePower = Math.round(bits * 2.5); // PowerPerBit = 2.5
+          const totalPower = basePower + bonusPower;
+          // trigger_type is added by SAMMI itself, not here.
+          const pullData = {
+            extension_user_id: 'ABCDEFG123456789',
+            broadcaster_user_id: window.defaultTwitchUser.user_id,
+            real_user_id: userID,
+            display_name: name,
+            trigger_name: sku,
+            event_id: getRandomInt(100000, 999999),
+            amount: totalPower,
+            bits,
+            base_power: basePower,
+            bonus_power: bonusPower,
+            new_balance: totalPower + 500, // pretend the viewer already held 500 Power
+            sku,
+            unlock_type: 'bits',
+            unlocked_at: new Date().toISOString(),
+            transaction_id: `test_${getRandomInt(100000, 999999)}`,
+          };
+          sendTriggerToSAMMI(
+            57,
+            `Twitch Extension - Power Unlock: ${sku}, ${totalPower} Power [test trigger]`, {
+              // SAMMI filters this trigger by the Power amount, like the bits triggers, so the
+              // Min/Max range in the trigger box is compared against this value. "trigger" stays
+              // in for a Core from the beta, which still matched the SKU as a message.
+              amount: totalPower,
+              trigger: sku,
             },
             pullData,
           );
@@ -5424,20 +5504,11 @@ function buildYouTubeRawData(pullData, type, options) {
 }
 
 
-          // Function to get version from HTML content
+
           async function getVersionFromHTML() {
-              // Get the content of the page\
-              // Initialize bridgeVersion as not found
-              let bridgeVersion = 'Bridge Version Not Found';
-              const versionLine = document.firstChild.nextSibling.textContent;
-              const versionRegex = /V([\d.]+)/;
-              const match = versionRegex.exec(versionLine);
-              if (match && match[1]) {
-                [, bridgeVersion] = match;
-              }
-              // Use the bridge version
-              document.querySelector('span[name="version"]').innerText = bridgeVersion;
-            }
+            document.querySelector('span[name="version"]').innerText =
+              getBridgeVersion() || 'Bridge Version Not Found';
+          }
             (function initDebugLogging() {
               const dbgBridgeEl = document.getElementById('dbgBridge');
               dbgBridgeEl.checked = SAMMIVars.SAMMIdebug.core;
@@ -5535,6 +5606,15 @@ function buildYouTubeRawData(pullData, type, options) {
               /*INSERT PART 3*/
           }
         }
+        // Reads the Bridge version from the "<!--Bridge Vx.yz-->" comment at the top of the
+        // page. It sits out here rather than inside the IIFE above, because twextConnect is on
+        // this level and could not see it there - the handshake threw a ReferenceError and the
+        // Bridge announced nothing while still showing Connected.
+        function getBridgeVersion() {
+          const match = /V([\d.]+)/.exec(document.firstChild.nextSibling.textContent);
+          return match ? match[1] : '';
+        }
+
         const TWEXT = {
           enabled: false,
           ws: null,
@@ -5550,10 +5630,32 @@ function buildYouTubeRawData(pullData, type, options) {
           el.innerText = text;
         }
 
+        // Which Twitch account the extension websocket is bound to. The backend routes
+        // extension events by this user id, so a Bridge running on the wrong account looks
+        // exactly like a dead connection - naming it here makes that difference visible.
+        function twextSetAccount(user) {
+          const el = document.getElementById("twext-account");
+          if (!el) return;
+          if (!user || !user.user_id) {
+            el.innerText = "No Twitch account";
+            return;
+          }
+          const name = user.display_name || user.login || user.user_id;
+          // display name and login usually differ only in capitalisation, so only show both
+          // when they are actually different names
+          const sameName = user.login &&
+            String(user.login).toLowerCase() === String(name).toLowerCase();
+          const login = user.login && !sameName ? `${user.login}, ` : "";
+          el.innerText = `${name} (${login}${user.user_id})`;
+        }
+
         function twextConnect() {
           if (!TWEXT.enabled) return;
-          const twitchId = window.defaultTwitchUser?.user_id;
+          const twitchUser = window.defaultTwitchUser;
+          const twitchId = twitchUser?.user_id;
+          twextSetAccount(twitchId ? twitchUser : null);
           if (!twitchId) {
+            twextSetStatus("disconnected", "No Twitch account");
             return;
           }
           if (TWEXT.ws) {
@@ -5565,6 +5667,10 @@ function buildYouTubeRawData(pullData, type, options) {
           TWEXT.ws = new WebSocket(url);
           TWEXT.ws.onopen = () => {
             twextSetStatus("connected", "Connected");
+            // The backend only sends Power Unlock events to Bridges announcing 9.03 or newer.
+            // Older Bridges hardcode trigger 48 and would fire the Redemption trigger instead.
+            // Sent from onopen so every reconnect announces it again.
+            TWEXT.ws.send(`hello ${getBridgeVersion()}`);
             TWEXT.heartbeatInterval = setInterval(() => {
               if (TWEXT.ws && TWEXT.ws.readyState === WebSocket.OPEN) {
                 TWEXT.ws.send("heartbeat");
@@ -5588,7 +5694,7 @@ function buildYouTubeRawData(pullData, type, options) {
               const trigger_data = {};
               const source = parsed.Data || parsed;
               for (const [key, value] of Object.entries(source)) {
-                if (key === "payload") continue;
+                if (key === "payload" || key === "Kind") continue;
                 const mappedKey = keyMap[key] ||
                   key.replace(/([A-Z])/g, "_$1").toLowerCase(); // fallback
                 trigger_data[mappedKey] = value;
@@ -5616,11 +5722,21 @@ function buildYouTubeRawData(pullData, type, options) {
                 console.warn("❌ Missing trigger_name, skipping event");
                 return;
               }
+              // The backend says which kind of event this is. Anything it does not
+              // recognise, and anything from an older backend that sends no Kind at all,
+              // stays a redemption so existing setups keep working.
+              const kind = String(parsed.Kind ?? source.Kind ?? "")
+                .toLowerCase()
+                .replace(/[^a-z]/g, "");
+              const triggerType = kind === "powerunlock" ? 57 : 48;
+              // Redemption is filtered by its trigger name, Power Unlock by the Power amount.
+              // Both keys always go out: a Core that only reads the other one keeps working.
               sammiclient.send("SendTrigger", {
-                Type: 48,
+                Type: triggerType,
                 Data: {
                   trigger_data,
-                  trigger: trigger_data.trigger_name
+                  trigger: trigger_data.trigger_name,
+                  amount: Number(trigger_data.amount) || 0
                 }
               });
             } catch (e) {
