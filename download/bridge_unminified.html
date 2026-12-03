@@ -4710,7 +4710,7 @@ async function SAMMITestTriggers() {
   );
 }
 ,
-        async SAMMITestTwitchExtension(form) {
+            async SAMMITestTwitchExtension(form) {
           const [name, userID] = await getNameFromInput(form.elements.name);
           const redemptionNames = [
 '🎙️ Voicechanger',
@@ -4765,8 +4765,9 @@ async function SAMMITestTriggers() {
             },
             pullData,
           );
-        },
-        async SAMMITestTwitchExtensionPower(form) {
+        }
+,
+            async SAMMITestTwitchExtensionPower(form) {
           const [name, userID] = await getNameFromInput(form.elements.name);
           // Only a real package can be picked, so a button built against this test keeps working
           // once viewers buy it. Everything is derived the way the backend derives it from the
@@ -5452,6 +5453,7 @@ function YTLiveTestEvent() {
   function generateYouTubeTestId() {
   return `${Date.now()}-${Math.random().toString(16).slice(2)}`;
 }
+
   // Rebuilds the unfiltered liveChat/messages payload YouTube sends for a live chat event, so the
 // "Raw Data" pull value of a test trigger has the same shape as it does on a real stream.
 // The envelope (kind / id / snippet / authorDetails) is taken from captured live payloads.
@@ -5502,7 +5504,6 @@ function buildYouTubeRawData(pullData, type, options) {
 }
 
 }
-
 
 
           async function getVersionFromHTML() {
@@ -5722,9 +5723,9 @@ function buildYouTubeRawData(pullData, type, options) {
                 console.warn("❌ Missing trigger_name, skipping event");
                 return;
               }
-              // The backend says which kind of event this is. Anything it does not
-              // recognise, and anything from an older backend that sends no Kind at all,
-              // stays a redemption so existing setups keep working.
+              // The backend says which kind of event this is. Anything it does not recognise,
+              // and anything from an older backend that sends no Kind at all, stays a redemption
+              // so replays of entries stored before this change keep working.
               const kind = String(parsed.Kind ?? source.Kind ?? "")
                 .toLowerCase()
                 .replace(/[^a-z]/g, "");
